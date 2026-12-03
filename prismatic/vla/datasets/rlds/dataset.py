@@ -501,6 +501,12 @@ def make_interleaved_dataset(
     if (traj_transform_kwargs is None) or (frame_transform_kwargs is None):
         raise ValueError("Missing `traj_transform_kwargs` and `frame_transform_kwargs`!")
 
+    if not dataset_kwargs_list:
+        raise ValueError(
+            "No datasets are available for the requested mixture. "
+            "Check the dataset names, data paths, and camera-view configuration."
+        )
+
     # Get Dataset Sizes
     dataset_sizes, all_dataset_statistics = [], {}
     for dataset_kwargs in dataset_kwargs_list:
