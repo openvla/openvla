@@ -26,7 +26,6 @@ Usage:
 import argparse
 import json
 import os
-import time
 
 import h5py
 import numpy as np
@@ -37,8 +36,8 @@ from libero.libero import benchmark
 from experiments.robot.libero.libero_utils import (
     get_libero_dummy_action,
     get_libero_env,
+    reset_libero_env_to_demo_state,
 )
-
 
 IMAGE_RESOLUTION = 256
 
@@ -117,9 +116,8 @@ def main(args):
             orig_actions = demo_data["actions"][()]
             orig_states = demo_data["states"][()]
 
-            # Reset environment, set initial state, and wait a few steps for environment to settle
-            env.reset()
-            env.set_init_state(orig_states[0])
+            # Reset the recorded model and state, then wait for the environment to settle.
+            reset_libero_env_to_demo_state(env, demo_data, orig_states[0])
             for _ in range(10):
                 obs, reward, done, info = env.step(get_libero_dummy_action("llava"))
 

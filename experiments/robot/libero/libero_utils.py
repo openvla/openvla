@@ -2,9 +2,12 @@
 
 import math
 import os
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import imageio
 import numpy as np
+import robosuite
 import tensorflow as tf
 from libero.libero import get_libero_path
 from libero.libero.envs import OffScreenRenderEnv
@@ -23,6 +26,46 @@ def get_libero_env(task, model_family, resolution=256):
     env = OffScreenRenderEnv(**env_args)
     env.seed(0)  # IMPORTANT: seed seems to affect object positions even when using fixed initial state
     return env, task_description
+
+
+def get_libero_model_xml(model_file):
+    """Relocate recorded LIBERO model assets to the local installation."""
+    if isinstance(model_file, bytes):
+        model_file = model_file.decode("utf-8")
+
+    model = ET.fromstring(model_file)
+    if next(model.iter("include"), None) is not None:
+        raise ValueError("The recorded model must be self-contained apart from assets")
+
+    libero_assets = Path(get_libero_path("assets")).resolve()
+    robosuite_assets = (Path(robosuite.__file__).parent / "models" / "assets").resolve()
+    for element in model.iter():
+        filename = element.get("file")
+        if filename is None:
+            continue
+
+        parts = Path(filename).parts
+        if "assets" not in parts:
+            continue
+        asset_index = parts.index("assets")
+        root = robosuite_assets if "robosuite" in parts[:asset_index] else libero_assets
+        asset = root.joinpath(*parts[asset_index + 1 :]).resolve(strict=True)
+        if not asset.is_relative_to(root):
+            raise ValueError(f"Recorded asset escapes the local asset directory: {filename}")
+        element.set("file", str(asset))
+
+    return ET.tostring(model, encoding="unicode")
+
+
+def reset_libero_env_to_demo_state(env, demo_data, initial_state):
+    """Reset a LIBERO environment using the model and state recorded for a demo."""
+    env.reset()
+    model_file = demo_data.attrs.get("model_file")
+    if model_file is not None:
+        env.reset_from_xml_string(get_libero_model_xml(model_file))
+        env.sim.reset()
+    env.set_init_state(initial_state)
+    env.env.robots[0].controller.new_update = True
 
 
 def get_libero_dummy_action(model_family: str):
