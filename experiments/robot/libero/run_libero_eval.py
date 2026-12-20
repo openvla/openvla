@@ -169,6 +169,7 @@ def eval_libero(cfg: GenerateConfig) -> None:
 
             # Setup
             t = 0
+            done = False
             replay_images = []
             if cfg.task_suite_name == "libero_spatial":
                 max_steps = 220  # longest training demo has 193 steps
@@ -188,7 +189,7 @@ def eval_libero(cfg: GenerateConfig) -> None:
                     # IMPORTANT: Do nothing for the first few timesteps because the simulator drops objects
                     # and we need to wait for them to fall
                     if t < cfg.num_steps_wait:
-                        obs, reward, done, info = env.step(get_libero_dummy_action(cfg.model_family))
+                        obs, _, _, _ = env.step(get_libero_dummy_action(cfg.model_family))
                         t += 1
                         continue
 
@@ -241,9 +242,10 @@ def eval_libero(cfg: GenerateConfig) -> None:
             total_episodes += 1
 
             # Save a replay video of the episode
-            save_rollout_video(
-                replay_images, total_episodes, success=done, task_description=task_description, log_file=log_file
-            )
+            if replay_images:
+                save_rollout_video(
+                    replay_images, total_episodes, success=done, task_description=task_description, log_file=log_file
+                )
 
             # Log current results
             print(f"Success: {done}")
