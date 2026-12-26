@@ -80,8 +80,14 @@ def worker_init_function(worker_id: int) -> None:
 def check_bloat16_supported() -> bool:
     try:
         import packaging.version
-        import torch.cuda.nccl as nccl
         import torch.distributed as dist
+
+        # ROCm/HIP builds expose torch.version.hip (not torch.version.cuda) and
+        # use RCCL instead of NCCL; bf16 capability is reported by torch.cuda.
+        if getattr(torch.version, "hip", None) is not None:
+            return torch.cuda.is_bf16_supported()
+
+        import torch.cuda.nccl as nccl
 
         return (
             (torch.version.cuda is not None)
