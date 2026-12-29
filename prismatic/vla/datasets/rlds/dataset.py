@@ -53,6 +53,7 @@ def make_dataset_from_rlds(
     action_normalization_mask: Optional[List[bool]] = None,
     num_parallel_reads: int = tf.data.AUTOTUNE,
     num_parallel_calls: int = tf.data.AUTOTUNE,
+    read_shard: Optional[Tuple[int, int]] = None,
 ) -> Tuple[dl.DLataset, dict]:
     """
     This function is responsible for loading a specific RLDS dataset from storage and getting it into a standardized
@@ -112,6 +113,7 @@ def make_dataset_from_rlds(
             it's always exactly 0 or 1. By default, all action dimensions are normalized.
         num_parallel_reads (int): number of parallel read workers. Default to AUTOTUNE.
         num_parallel_calls (int): number of parallel calls for traj_map operations. Default to AUTOTUNE.
+        read_shard: Optional (global rank, world size) for disjoint TFDS episodes. Statistics stay global.
     Returns:
         Dataset of trajectories where each step has the following fields:
         - observation:
@@ -235,6 +237,15 @@ def make_dataset_from_rlds(
         split = "train[:95%]" if train else "train[95%:]"
     else:
         split = "train" if train else "val"
+
+    if read_shard is not None:
+        rank, world_size = read_shard
+        if not 0 <= rank < world_size:
+            raise ValueError(f"Invalid (rank, world size) for {name}: {read_shard}")
+        if builder.info.splits[split].num_examples < world_size:
+            raise ValueError(f"{name} split {split} has fewer episodes than ranks ({world_size})")
+        # Partition the selected split before file shuffling and before repeating or mixing frames.
+        split = tfds.even_splits(split, n=world_size, drop_remainder=False)[rank]
 
     dataset = dl.DLataset.from_rlds(builder, split=split, shuffle=shuffle, num_parallel_reads=num_parallel_reads)
 
@@ -551,13 +562,19 @@ def make_interleaved_dataset(
             num_parallel_reads=reads,
             dataset_statistics=all_dataset_statistics[dataset_kwargs["name"]],
         )
+        read_shard = dataset_kwargs.get("read_shard")
         dataset = apply_trajectory_transforms(
-            dataset.repeat(),
+            dataset if read_shard is not None else dataset.repeat(),
             **traj_transform_kwargs,
             num_parallel_calls=threads,
             train=train,
         ).flatten(num_parallel_calls=threads)
         dataset = apply_per_dataset_frame_transforms(dataset, **dataset_frame_transform_kwargs)
+        if read_shard is not None:
+            # A whole shard can be filtered out (e.g. no language labels). Check a finite pass before repeat.
+            if next(iter(dataset.take(1)), None) is None:
+                raise ValueError(f"No usable frames in {dataset_kwargs['name']} shard {read_shard}")
+            dataset = dataset.repeat()
         datasets.append(dataset)
 
     # Interleave at the Frame Level
