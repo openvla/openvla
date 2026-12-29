@@ -168,8 +168,8 @@ First, download the BridgeData V2 dataset:
 # Change directory to your base datasets folder
 cd <PATH TO BASE DATASETS DIR>
 
-# Download the full dataset (124 GB)
-wget -r -nH --cut-dirs=4 --reject="index.html*" https://rail.eecs.berkeley.edu/datasets/bridge_release/data/tfds/bridge_dataset/
+# Download only the TFDS version (124 GB), skipping archives in parent directories
+wget -r --no-parent -nH --cut-dirs=4 --reject="index.html*" https://rail.eecs.berkeley.edu/datasets/bridge_release/data/tfds/bridge_dataset/
 
 # Rename the dataset to `bridge_orig` (NOTE: Omitting this step may lead to runtime errors later)
 mv bridge_dataset bridge_orig
@@ -252,8 +252,8 @@ Download the BridgeData V2 dataset:
 # Change directory to your base datasets folder
 cd <PATH TO BASE DATASETS DIR>
 
-# Download the full dataset (124 GB)
-wget -r -nH --cut-dirs=4 --reject="index.html*" https://rail.eecs.berkeley.edu/datasets/bridge_release/data/tfds/bridge_dataset/
+# Download only the TFDS version (124 GB), skipping archives in parent directories
+wget -r --no-parent -nH --cut-dirs=4 --reject="index.html*" https://rail.eecs.berkeley.edu/datasets/bridge_release/data/tfds/bridge_dataset/
 
 # Rename the dataset to `bridge_orig` (NOTE: Omitting this step may lead to runtime errors later)
 mv bridge_dataset bridge_orig
