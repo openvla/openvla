@@ -91,6 +91,7 @@ class FinetuneConfig:
     grad_accumulation_steps: int = 1                                # Gradient accumulation steps
     image_aug: bool = True                                          # Whether to train with image augmentations
     shuffle_buffer_size: int = 100_000                              # Dataloader shuffle buffer size (can reduce if OOM)
+    shard_rlds: bool = False                                        # Assign disjoint RLDS episodes to DDP ranks
     save_latest_checkpoint_only: bool = True                        # Whether to save only one checkpoint per run and
                                                                     #   continually overwrite the latest checkpoint
                                                                     #   (If False, saves all checkpoints)
@@ -134,6 +135,10 @@ def finetune(cfg: FinetuneConfig) -> None:
         exp_id += f"--{cfg.run_id_note}"
     if cfg.image_aug:
         exp_id += "--image_aug"
+    read_shard = None
+    if cfg.shard_rlds and distributed_state.num_processes > 1:
+        read_shard = (distributed_state.process_index, distributed_state.num_processes)
+        exp_id += f"--shard_rlds-{distributed_state.num_processes}"
 
     # Start =>> Build Directories
     run_dir, adapter_dir = cfg.run_root_dir / exp_id, cfg.adapter_tmp_dir / exp_id
@@ -219,6 +224,7 @@ def finetune(cfg: FinetuneConfig) -> None:
         resize_resolution=tuple(vla.module.config.image_sizes),
         shuffle_buffer_size=cfg.shuffle_buffer_size,
         image_aug=cfg.image_aug,
+        read_shard=read_shard,
     )
 
     # [Important] Save Dataset Statistics =>> used to de-normalize actions for inference!

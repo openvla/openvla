@@ -197,6 +197,13 @@ torchrun --standalone --nnodes 1 --nproc-per-node 1 vla-scripts/finetune.py \
   --save_steps <NUMBER OF GRADIENT STEPS PER CHECKPOINT SAVE>
 ```
 
+For multi-process LoRA fine-tuning, each rank normally samples the full, repeating RLDS training split.
+Pass `--shard_rlds True` to assign disjoint episodes of each dataset to global ranks before shuffling.
+Normalization statistics, mixture weights, and the dataset length estimate remain global. Each rank
+repeats its own episodes, so unequal trajectory lengths or filtering can change sampling frequencies.
+Every rank needs at least one usable frame per source. Keep `num_workers=0` in the PyTorch data loader.
+When active, this adds the shard count to the run directory name (e.g. `--shard_rlds-4`).
+
 Note: If you set `--image_aug==False` in the command above, you will observe nearly 100% `action_accuracy` in the training logs,
 since the [`openvla-7b`](https://huggingface.co/openvla/openvla-7b) model is already pretrained (without augmentations) on a
 superset of datasets that includes BridgeData V2.
